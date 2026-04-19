@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>ZS SQL Practice — Live</title>
+<style>
+  :root {
+    --bg: #0f1114;
+    --panel: #171a20;
+    --panel-2: #1d2129;
+    --border: #2a2f3a;
+    --text: #e6e8ec;
+    --muted: #8a8f9b;
+    --accent: #7c5cff;
+    --ok: #3ecf8e;
+    --warn: #f5a524;
+    --bad: #ef4444;
+    --code-bg: #0b0d11;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
+  code, pre, textarea, .mono { font-family: "SF Mono", Menlo, Consolas, monospace; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 32px 24px 120px; }
+  h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -0.02em; }
+  h2 { font-size: 18px; margin: 32px 0 8px; }
+  h3 { font-size: 15px; margin: 0 0 8px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.1em; }
+  .sub { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+
+  .status-bar {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 14px; font-size: 13px; margin-bottom: 24px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+  .dot.ready { background: var(--ok); }
+  .dot.err { background: var(--bad); }
+
+  button {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    padding: 8px 14px; border-radius: 6px; font-size: 13px; cursor: pointer;
+    font-family: inherit; transition: all 0.12s;
+  }
+  button:hover { background: #262b35; border-color: #3a4050; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #6b4dff; }
+  button.small { padding: 5px 10px; font-size: 12px; }
+
+  .schema { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+  .schema-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 12px; }
+  .schema-card .name { color: var(--accent); font-weight: 600; margin-bottom: 6px; font-size: 13px; }
+  .schema-card .col { color: var(--muted); font-family: "SF Mono", Menlo, monospace; line-height: 1.6; }
+  .schema-card .col .t { color: #5c7cff; }
+
+  .practice {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 20px; margin-bottom: 16px;
+  }
+  .practice .ptitle { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .practice .pprompt { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+
+  textarea {
+    width: 100%; min-height: 120px; background: var(--code-bg); color: #e6e8ec;
+    border: 1px solid var(--border); border-radius: 6px; padding: 12px;
+    font-size: 13px; line-height: 1.5; resize: vertical; tab-size: 2;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+
+  .toolbar { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+
+  .output { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px; margin-top: 8px; font-size: 12px; overflow-x: auto; }
+  .output.err { border-color: var(--bad); color: #ffb0b0; }
+  .output.ok-border { border-color: var(--ok); }
+  .output table { border-collapse: collapse; min-width: 100%; font-family: "SF Mono", Menlo, monospace; }
+  .output th, .output td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #1a1e25; }
+  .output th { color: var(--accent); font-weight: 600; background: #12151a; }
+  .empty { color: var(--muted); font-style: italic; padding: 8px; }
+  .null-val { color: #6b7180; }
+  .rowcount { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .banner-ok { margin-top: 12px; padding: 10px; background: rgba(62,207,142,0.08); border: 1px solid var(--ok); border-radius: 6px; color: var(--ok); font-size: 13px; }
+  .banner-bad { margin-top: 12px; padding: 10px; background: rgba(245,165,36,0.08); border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); font-size: 13px; }
+
+  details { margin-top: 10px; }
+  details summary { cursor: pointer; font-size: 12px; color: var(--muted); user-select: none; padding: 6px 0; }
+  details summary:hover { color: var(--text); }
+  details[open] summary { color: var(--accent); }
+  details pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px; overflow-x: auto; font-size: 12px; margin: 8px 0 0; }
+
+  .sandbox { background: linear-gradient(135deg, #1a1d26 0%, #171a20 100%); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-top: 32px; }
+
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  kbd { background: #262b35; border: 1px solid #3a4050; border-radius: 3px; padding: 1px 5px; font-size: 11px; font-family: monospace; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ZS SQL Practice Lab</h1>
+  <div class="sub">Live SQLite in your browser. 4 tables, 5 patterns, real queries — trial-and-error until it sticks.</div>
+
+  <div class="status-bar">
+    <span class="dot" id="status-dot"></span>
+    <span id="status-text">Loading SQLite engine…</span>
+    <span style="flex:1"></span>
+    <button class="small" id="reset-btn">Reset DB</button>
+  </div>
+
+  <h3>Schema</h3>
+  <div class="schema">
+    <div class="schema-card">
+      <div class="name">hcps</div>
+      <div class="col">hcp_id <span class="t">int</span></div>
+      <div class="col">name <span class="t">text</span></div>
+      <div class="col">specialty <span class="t">text</span></div>
+      <div class="col">territory_id <span class="t">int</span></div>
+      <div class="col">panel_size <span class="t">int</span></div>
+    </div>
+    <div class="schema-card">
+      <div class="name">prescriptions</div>
+      <div class="col">rx_id <span class="t">int</span></div>
+      <div class="col">hcp_id <span class="t">int</span></div>
+      <div class="col">drug <span class="t">text</span></div>
+      <div class="col">rx_date <span class="t">date</span></div>
+      <div class="col">units <span class="t">int</span></div>
+    </div>
+    <div class="schema-card">
+      <div class="name">reps</div>
+      <div class="col">rep_id <span class="t">int</span></div>
+      <div class="col">name <span class="t">text</span></div>
+      <div class="col">territory_id <span class="t">int</span></div>
+    </div>
+    <div class="schema-card">
+      <div class="name">visits</div>
+      <div class="col">visit_id <span class="t">int</span></div>
+      <div class="col">rep_id <span class="t">int</span></div>
+      <div class="col">hcp_id <span class="t">int</span></div>
+      <div class="col">visit_date <span class="t">date</span></div>
+    </div>
+  </div>
+
+  <div class="hint">Tip: <kbd>Cmd</kbd>+<kbd>Enter</kbd> inside any query box runs it. <b>Check</b> compares your output to the expected result — ignores row order unless the prompt specifies one.</div>
+
+  <h2>Practice Questions</h2>
+  <div id="practices"></div>
+
+  <div class="sandbox">
+    <h3 style="margin-top:0">Free-form Sandbox</h3>
+    <div class="sub" style="margin-bottom:12px">Write anything. Explore. Break things. <code>SELECT * FROM hcps;</code> is a good start.</div>
+    <textarea id="sandbox-sql" spellcheck="false">SELECT * FROM hcps LIMIT 5;</textarea>
+    <div class="toolbar">
+      <button class="primary" id="sandbox-run">Run</button>
+    </div>
+    <div id="sandbox-out" class="output"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<script>
+let db = null;
+let SQL = null;
+
+const SEED = `
+CREATE TABLE hcps (hcp_id INTEGER PRIMARY KEY, name TEXT, specialty TEXT, territory_id INTEGER, panel_size INTEGER);
+CREATE TABLE prescriptions (rx_id INTEGER PRIMARY KEY, hcp_id INTEGER, drug TEXT, rx_date DATE, units INTEGER);
+CREATE TABLE reps (rep_id INTEGER PRIMARY KEY, name TEXT, territory_id INTEGER);
+CREATE TABLE visits (visit_id INTEGER PRIMARY KEY, rep_id INTEGER, hcp_id INTEGER, visit_date DATE);
+
+INSERT INTO hcps VALUES
+  (1001, 'Dr. Smith',    'oncology',     12, 450),
+  (1002, 'Dr. Jones',    'oncology',     12, 620),
+  (1003, 'Dr. Chen',     'oncology',     13, 380),
+  (1004, 'Dr. Patel',    'cardiology',   12, 520),
+  (1005, 'Dr. Kim',      'cardiology',   13, 410),
+  (1006, 'Dr. Brown',    'cardiology',   14, 680),
+  (1007, 'Dr. Garcia',   'primary_care', 12, 720),
+  (1008, 'Dr. Wilson',   'primary_care', 14, 290),
+  (1009, 'Dr. Martinez', 'oncology',     14, 550),
+  (1010, 'Dr. Taylor',   'cardiology',   13, 340),
+  (1011, 'Dr. Nguyen',   'primary_care', 13, 510);
+
+INSERT INTO prescriptions VALUES
+  (88001, 1001, 'OncoDrugX',  '2026-01-05', 30),
+  (88002, 1001, 'OncoDrugX',  '2026-01-18', 30),
+  (88003, 1001, 'OncoDrugX',  '2026-02-02', 60),
+  (88004, 1001, 'OncoDrugX',  '2026-02-14', 30),
+  (88005, 1001, 'OncoDrugX',  '2026-03-01', 90),
+  (88006, 1001, 'OncoDrugX',  '2026-03-19', 30),
+  (88007, 1001, 'OncoDrugX',  '2026-04-03', 60),
+  (88008, 1001, 'CardioMed',  '2026-03-20', 30),
+  (88010, 1002, 'OncoDrugX',  '2026-01-02', 90),
+  (88011, 1002, 'OncoDrugX',  '2026-01-15', 60),
+  (88012, 1002, 'OncoDrugX',  '2026-01-28', 90),
+  (88013, 1002, 'OncoDrugX',  '2026-02-05', 60),
+  (88014, 1002, 'OncoDrugX',  '2026-02-19', 90),
+  (88015, 1002, 'OncoDrugX',  '2026-03-02', 60),
+  (88016, 1002, 'OncoDrugX',  '2026-03-14', 90),
+  (88017, 1002, 'OncoDrugX',  '2026-03-27', 60),
+  (88018, 1002, 'OncoDrugX',  '2026-04-06', 90),
+  (88019, 1002, 'OncoDrugX',  '2026-04-12', 60),
+  (88020, 1003, 'OncoDrugX',  '2026-02-10', 30),
+  (88021, 1003, 'OncoDrugX',  '2026-03-05', 30),
+  (88022, 1003, 'OncoDrugX',  '2026-04-01', 30),
+  (88023, 1003, 'Herceptin',  '2026-03-12', 30),
+  (88030, 1009, 'OncoDrugX',  '2026-01-20', 60),
+  (88031, 1009, 'OncoDrugX',  '2026-02-08', 30),
+  (88032, 1009, 'OncoDrugX',  '2026-02-25', 60),
+  (88033, 1009, 'OncoDrugX',  '2026-03-15', 30),
+  (88034, 1009, 'OncoDrugX',  '2026-03-28', 60),
+  (88035, 1009, 'OncoDrugX',  '2026-04-10', 30),
+  (88040, 1004, 'CardioMed',  '2026-01-08', 30),
+  (88041, 1004, 'CardioMed',  '2026-02-01', 60),
+  (88042, 1004, 'CardioMed',  '2026-02-20', 30),
+  (88043, 1004, 'CardioMed',  '2026-03-10', 60),
+  (88044, 1004, 'CardioMed',  '2026-04-02', 30),
+  (88050, 1005, 'CardioMed',  '2026-01-15', 30),
+  (88051, 1005, 'CardioMed',  '2026-02-18', 30),
+  (88052, 1005, 'CardioMed',  '2026-03-25', 30),
+  (88060, 1006, 'CardioMed',  '2026-01-09', 90),
+  (88061, 1006, 'CardioMed',  '2026-01-28', 60),
+  (88062, 1006, 'CardioMed',  '2026-02-14', 90),
+  (88063, 1006, 'CardioMed',  '2026-03-07', 60),
+  (88064, 1006, 'CardioMed',  '2026-03-29', 90),
+  (88065, 1006, 'CardioMed',  '2026-04-15', 60),
+  (88070, 1010, 'CardioMed',  '2026-02-11', 30),
+  (88071, 1010, 'CardioMed',  '2026-03-22', 30),
+  (88080, 1007, 'GenericA',   '2026-01-12', 30),
+  (88081, 1007, 'GenericA',   '2026-02-03', 60),
+  (88082, 1007, 'GenericA',   '2026-02-24', 30),
+  (88083, 1007, 'GenericA',   '2026-03-18', 60),
+  (88084, 1007, 'GenericA',   '2026-04-07', 30),
+  (88090, 1008, 'GenericA',   '2026-03-05', 30),
+  (88091, 1011, 'GenericA',   '2026-02-09', 30),
+  (88092, 1011, 'GenericA',   '2026-03-16', 60),
+  (88093, 1011, 'GenericA',   '2026-04-04', 30);
+
+INSERT INTO reps VALUES
+  (22, 'Jane Rep',    12),
+  (23, 'Mark Rep',    13),
+  (24, 'Priya Rep',   14);
+
+INSERT INTO visits VALUES
+  (5001, 22, 1001, '2026-01-10'), (5002, 22, 1001, '2026-02-12'),
+  (5003, 22, 1002, '2026-01-20'), (5004, 22, 1002, '2026-02-22'),
+  (5005, 22, 1004, '2026-03-01'), (5006, 22, 1007, '2026-03-15'),
+  (5010, 23, 1003, '2026-01-18'), (5011, 23, 1005, '2026-02-05'),
+  (5012, 23, 1010, '2026-02-20'), (5013, 23, 1011, '2026-03-08'),
+  (5020, 24, 1006, '2026-01-25'), (5021, 24, 1006, '2026-03-12'),
+  (5022, 24, 1008, '2026-02-15'), (5023, 24, 1009, '2026-03-20');
+`;
+
+const PRACTICES = [
+  {
+    n: 1,
+    title: "Practice 1 — JOIN",
+    prompt: "Find every oncologist who has prescribed something. Return name, drug, and rx_date.",
+    starter: "-- Practice 1\n\n",
+    solution: `SELECT h.name, p.drug, p.rx_date
+FROM hcps h
+INNER JOIN prescriptions p ON h.hcp_id = p.hcp_id
+WHERE h.specialty = 'oncology';`
+  },
+  {
+    n: 2,
+    title: "Practice 2 — GROUP BY + HAVING",
+    prompt: "Find HCPs who prescribed OncoDrugX more than 5 times. Return hcp_id and their rx count.",
+    starter: "-- Practice 2\n\n",
+    solution: `SELECT hcp_id, COUNT(*) AS rx_count
+FROM prescriptions
+WHERE drug = 'OncoDrugX'
+GROUP BY hcp_id
+HAVING COUNT(*) > 5;`
+  },
+  {
+    n: 3,
+    title: "Practice 3 — CTE",
+    prompt: "Find oncologists in the top 25% of prescribing volume (by total units). Return hcp_id, name, total_units.",
+    starter: "-- Practice 3\n-- Use a CTE. Hint: compute per-oncologist totals, then take the top quarter.\n\n",
+    solution: `WITH onc_volumes AS (
+  SELECT h.hcp_id, h.name, SUM(p.units) AS total_units
+  FROM hcps h
+  JOIN prescriptions p ON h.hcp_id = p.hcp_id
+  WHERE h.specialty = 'oncology'
+  GROUP BY h.hcp_id, h.name
+)
+SELECT * FROM onc_volumes
+ORDER BY total_units DESC
+LIMIT (SELECT COUNT(*) / 4 FROM onc_volumes);`
+  },
+  {
+    n: 4,
+    title: "Practice 4 — CASE WHEN",
+    prompt: "Classify every HCP as 'large' (panel_size > 500) or 'small'. Return hcp_id, name, and size_bucket.",
+    starter: "-- Practice 4\n\n",
+    solution: `SELECT hcp_id, name,
+  CASE WHEN panel_size > 500 THEN 'large' ELSE 'small' END AS size_bucket
+FROM hcps;`
+  },
+  {
+    n: 5,
+    title: "Practice 5 — Window Functions",
+    prompt: "Find the top 3 prescribers (by total units) in each specialty. Return hcp_id, name, specialty, total_units.",
+    starter: "-- Practice 5\n-- Window function + CTE. RANK() PARTITION BY specialty.\n\n",
+    solution: `WITH ranked AS (
+  SELECT h.hcp_id, h.name, h.specialty,
+    SUM(p.units) AS total_units,
+    RANK() OVER (PARTITION BY h.specialty ORDER BY SUM(p.units) DESC) AS rk
+  FROM hcps h
+  JOIN prescriptions p ON h.hcp_id = p.hcp_id
+  GROUP BY h.hcp_id, h.name, h.specialty
+)
+SELECT hcp_id, name, specialty, total_units
+FROM ranked WHERE rk <= 3;`
+  }
+];
+
+function clearNode(node) {
+  while (node.firstChild) node.removeChild(node.firstChild);
+}
+
+function setStatus(state, text) {
+  const dot = document.getElementById('status-dot');
+  dot.className = 'dot ' + state;
+  document.getElementById('status-text').textContent = text;
+}
+
+function resetDb() {
+  if (!SQL) return;
+  db = new SQL.Database();
+  db.run(SEED);
+  setStatus('ready', 'Database ready. Fresh seed loaded.');
+}
+
+function renderInto(parent, resSet) {
+  clearNode(parent);
+  if (!resSet || resSet.length === 0) {
+    const d = document.createElement('div');
+    d.className = 'empty';
+    d.textContent = 'Query ran. No rows returned.';
+    parent.appendChild(d);
+    return;
+  }
+  const r = resSet[0];
+  const table = document.createElement('table');
+  const thead = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  r.columns.forEach(c => {
+    const th = document.createElement('th');
+    th.textContent = c;
+    headRow.appendChild(th);
+  });
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  r.values.forEach(row => {
+    const tr = document.createElement('tr');
+    row.forEach(v => {
+      const td = document.createElement('td');
+      if (v === null) {
+        const span = document.createElement('span');
+        span.className = 'null-val';
+        span.textContent = 'NULL';
+        td.appendChild(span);
+      } else {
+        td.textContent = String(v);
+      }
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  parent.appendChild(table);
+  const rc = document.createElement('div');
+  rc.className = 'rowcount';
+  rc.textContent = r.values.length + ' row' + (r.values.length === 1 ? '' : 's');
+  parent.appendChild(rc);
+}
+
+function runQuery(sql) {
+  try {
+    return { ok: true, result: db['exec'](sql) };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}
+
+function setError(out, msg) {
+  clearNode(out);
+  out.className = 'output err';
+  const b = document.createElement('b');
+  b.textContent = 'Error: ';
+  out.appendChild(b);
+  out.appendChild(document.createTextNode(msg));
+}
+
+function run(prefix) {
+  const sql = document.getElementById(prefix + '-sql').value.trim();
+  const out = document.getElementById(prefix + '-out');
+  out.className = 'output';
+  if (!sql) {
+    clearNode(out);
+    const d = document.createElement('div');
+    d.className = 'empty';
+    d.textContent = 'Empty query.';
+    out.appendChild(d);
+    return;
+  }
+  const r = runQuery(sql);
+  if (!r.ok) { setError(out, r.error); return; }
+  renderInto(out, r.result);
+}
+
+function check(idx) {
+  const p = PRACTICES[idx];
+  const sql = document.getElementById('p' + p.n + '-sql').value.trim();
+  const out = document.getElementById('p' + p.n + '-out');
+  out.className = 'output';
+  if (!sql) {
+    clearNode(out);
+    const d = document.createElement('div');
+    d.className = 'empty';
+    d.textContent = 'Write a query first.';
+    out.appendChild(d);
+    return;
+  }
+
+  const userR = runQuery(sql);
+  if (!userR.ok) { setError(out, 'In your query — ' + userR.error); return; }
+  const expectedR = runQuery(p.solution);
+  if (!expectedR.ok) { setError(out, 'Expected query broke (bug): ' + expectedR.error); return; }
+
+  const match = compareResults(userR.result, expectedR.result);
+  out.className = 'output ' + (match.ok ? 'ok-border' : '');
+  renderInto(out, userR.result);
+
+  const banner = document.createElement('div');
+  if (match.ok) {
+    banner.className = 'banner-ok';
+    banner.textContent = '✓ Matches expected output (' + match.rows + ' rows).';
+  } else {
+    banner.className = 'banner-bad';
+    banner.textContent = '✗ ' + match.reason;
+  }
+  out.appendChild(banner);
+
+  if (!match.ok) {
+    const det = document.createElement('details');
+    const sum = document.createElement('summary');
+    sum.textContent = 'Peek expected output';
+    det.appendChild(sum);
+    const body = document.createElement('div');
+    renderInto(body, expectedR.result);
+    det.appendChild(body);
+    out.appendChild(det);
+  }
+}
+
+function compareResults(userSet, expectedSet) {
+  const u = userSet && userSet[0];
+  const e = expectedSet && expectedSet[0];
+  if (!u && !e) return { ok: true, rows: 0 };
+  if (!u || !e) return { ok: false, reason: 'Missing a result set.' };
+
+  if (u.columns.length !== e.columns.length) {
+    return { ok: false, reason: 'Column count: got ' + u.columns.length + ', expected ' + e.columns.length + '.' };
+  }
+  if (u.values.length !== e.values.length) {
+    return { ok: false, reason: 'Row count: got ' + u.values.length + ', expected ' + e.values.length + '.' };
+  }
+
+  const norm = rows => rows.map(r => r.map(v => v === null ? '\0null' : String(v))).map(r => r.join('|')).sort();
+  const a = norm(u.values), b = norm(e.values);
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return { ok: false, reason: 'Row values differ from expected.' };
+  }
+  return { ok: true, rows: u.values.length };
+}
+
+function buildPracticeCard(p, idx) {
+  const div = document.createElement('div');
+  div.className = 'practice';
+
+  const title = document.createElement('div');
+  title.className = 'ptitle';
+  title.textContent = p.title;
+  div.appendChild(title);
+
+  const prompt = document.createElement('div');
+  prompt.className = 'pprompt';
+  prompt.textContent = p.prompt;
+  div.appendChild(prompt);
+
+  const ta = document.createElement('textarea');
+  ta.id = 'p' + p.n + '-sql';
+  ta.spellcheck = false;
+  ta.value = p.starter;
+  div.appendChild(ta);
+
+  const toolbar = document.createElement('div');
+  toolbar.className = 'toolbar';
+
+  const runBtn = document.createElement('button');
+  runBtn.className = 'primary';
+  runBtn.textContent = 'Run';
+  runBtn.addEventListener('click', () => run('p' + p.n));
+  toolbar.appendChild(runBtn);
+
+  const checkBtn = document.createElement('button');
+  checkBtn.textContent = 'Check answer';
+  checkBtn.addEventListener('click', () => check(idx));
+  toolbar.appendChild(checkBtn);
+
+  const clearBtn = document.createElement('button');
+  clearBtn.className = 'small';
+  clearBtn.textContent = 'Clear';
+  clearBtn.addEventListener('click', () => {
+    ta.value = p.starter;
+    clearNode(document.getElementById('p' + p.n + '-out'));
+  });
+  toolbar.appendChild(clearBtn);
+
+  div.appendChild(toolbar);
+
+  const out = document.createElement('div');
+  out.id = 'p' + p.n + '-out';
+  out.className = 'output';
+  div.appendChild(out);
+
+  const det = document.createElement('details');
+  const sum = document.createElement('summary');
+  sum.textContent = "Reveal solution (don't cheat!)";
+  det.appendChild(sum);
+  const pre = document.createElement('pre');
+  pre.textContent = p.solution;
+  det.appendChild(pre);
+  div.appendChild(det);
+
+  return div;
+}
+
+function init() {
+  const container = document.getElementById('practices');
+  PRACTICES.forEach((p, idx) => container.appendChild(buildPracticeCard(p, idx)));
+
+  document.getElementById('sandbox-run').addEventListener('click', () => run('sandbox'));
+  document.getElementById('reset-btn').addEventListener('click', resetDb);
+
+  document.querySelectorAll('textarea').forEach(ta => {
+    ta.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        const id = ta.id.replace('-sql', '');
+        run(id);
+      }
+    });
+  });
+}
+
+init();
+
+initSqlJs({ locateFile: f => 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/' + f })
+  .then(loaded => {
+    SQL = loaded;
+    resetDb();
+  })
+  .catch(err => setStatus('err', 'Failed to load SQLite: ' + err.message));
+</script>
+</body>
+</html>
